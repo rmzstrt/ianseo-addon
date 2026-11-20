@@ -336,7 +336,6 @@ include('Common/Templates/head.php');
             <li class="task-item">
                 <span class="task-icon">🏁</span>
                 <a href="<?php echo $basePath; ?>Tournament/index.php?New=" class="task-link" >Créer une nouvelle compétition</a>
-				<a href="<?php echo $basePath; ?>Modules/Custom/aide/CloneTournament.php" class="btn-small btn-success">Cloner une compétition</a>
             </li>
 			
             <li class="task-item">
@@ -386,9 +385,24 @@ include('Common/Templates/head.php');
                 <a href="<?php echo $basePath; ?>Partecipants/PrnAlphabetical.php?tf=1" class="task-link" >Pour affichage / Liste des Participants par Ordre Alphabétique + Type de Cible</a>
                 <div class="task-actions">
                     <?php foreach ($existingSessions as $session): ?>
-                    <a href="<?php echo $basePath; ?>Partecipants/PrnAlphabetical.php?Session=<?php echo $session; ?>&tf=1" 
-                       class="btn-small btn-primary" 
+                    <a href="<?php echo $basePath; ?>Partecipants/PrnAlphabetical.php?Session=<?php echo $session; ?>&tf=1"
+                       class="btn-small btn-primary"
                        >Départ <?php echo $session; ?></a>
+                    <?php endforeach; ?>
+                </div>
+            </li>
+
+            <li class="task-item">
+                <span class="task-icon">🖨️</span>
+                <a href="<?php echo $basePath; ?>Qualification/PrintScore.php" class="task-link" >Impression des feuilles de marque</a>
+                <div class="task-actions">
+                    <?php foreach ($existingSessions as $session): ?>
+                    <a href="<?php echo $basePath; ?>Modules/Custom/aide/PrintScoreAuto.php?session=<?php echo $session; ?>&dist=1"
+                       class="btn-small btn-primary"
+                       >D<?php echo $session; ?>-1</a>
+                    <a href="<?php echo $basePath; ?>Modules/Custom/aide/PrintScoreAuto.php?session=<?php echo $session; ?>&dist=2"
+                       class="btn-small btn-primary"
+                       >D<?php echo $session; ?>-2</a>
                     <?php endforeach; ?>
                 </div>
             </li>
@@ -459,22 +473,7 @@ include('Common/Templates/head.php');
                     <?php endforeach; ?>
                 </div>
             </li>
-			
-            <li class="task-item">
-                <span class="task-icon">🖨️</span>
-                <a href="<?php echo $basePath; ?>Qualification/PrintScore.php" class="task-link" >Impression des feuilles de marque</a>
-                <div class="task-actions">                    
-                    <?php foreach ($existingSessions as $session): ?>
-                    <a href="<?php echo $basePath; ?>Modules/Custom/aide/PrintScoreAuto.php?session=<?php echo $session; ?>&dist=1" 
-                       class="btn-small btn-primary" 
-                       >D<?php echo $session; ?>-1</a>
-                    <a href="<?php echo $basePath; ?>Modules/Custom/aide/PrintScoreAuto.php?session=<?php echo $session; ?>&dist=2" 
-                       class="btn-small btn-primary" 
-                       >D<?php echo $session; ?>-2</a>
-                    <?php endforeach; ?>
-                </div>
-            </li>
-            
+
             <li class="task-item">
                 <span class="task-icon">⌨️</span>
                 <a href="<?php echo $basePath; ?>Modules/Barcodes/GetScoreBarCode.php" class="task-link" >Saisie des résultats</a>
