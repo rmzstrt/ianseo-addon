@@ -141,7 +141,9 @@ distance.
 
 ## Page mobile pour les spectateurs
 
-Un QR code s'affiche en bas de l'écran (touche **Q** : en grand). Il ouvre
+Un QR code s'affiche en bas de l'écran (touche **Q** : en grand). **En plein
+écran** (touche **F** ou F11), le pied d'écran est masqué pour laisser plus de
+place aux scores : le QR code n'est alors visible qu'avec la touche **Q**. Il ouvre
 `mobile.php?tour=<ToId>` sur le téléphone : on tape un nom d'archer ou de club
 (sans accent ni majuscule, plusieurs mots dans n'importe quel ordre).
 

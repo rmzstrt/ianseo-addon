@@ -170,6 +170,9 @@ footer {
     font-size: 2vh; color: var(--on-band); flex: none;
 }
 
+/* En plein écran, le pied d'écran (compteurs, raccourcis, QR code) disparaît : plus de place pour les scores. */
+body.fs footer { display: none; }
+
 .empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
          font-size: 4vh; font-weight: 700; color: var(--muted); text-align: center; }
 
@@ -544,9 +547,20 @@ footer .qr svg { display: block; flex: none; width: 15vh; height: 15vh; border-r
         }
     });
 
-    window.addEventListener('resize', function () { fitRows(); measure(); });
+    // Plein écran (touche F, ou F11 du navigateur) : on masque le pied d'écran et on redimensionne.
+    function syncFull() {
+        var full = !!document.fullscreenElement
+                || (Math.abs(window.innerHeight - screen.height) <= 2 && Math.abs(window.innerWidth - screen.width) <= 2);
+        document.body.classList.toggle('fs', full);
+        fitRows();
+        measure();
+    }
+
+    window.addEventListener('resize', syncFull);
+    document.addEventListener('fullscreenchange', syncFull);
 
     tickClock();
+    syncFull();
     load();
     armRefresh();
     setInterval(frame, 33);   // ~30 images/s, suffisant pour un défilement lent
