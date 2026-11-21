@@ -104,9 +104,12 @@ header {
 main { flex: 1; position: relative; overflow: hidden; padding: 0 2vw; min-height: 0; }
 #scroller { position: absolute; left: 2vw; right: 2vw; top: 0; will-change: transform; }
 
-/* Deux colonnes d'épreuves, équilibrées ; une épreuve ne se coupe pas en deux. */
-.copy { column-count: 2; column-gap: 2vw; }
-section { break-inside: avoid; padding-bottom: calc(var(--row-h) * .25); }
+/* Deux colonnes, sans colonne vide : une épreuve de plus de 6 archers s'étale sur les deux colonnes
+   (titre sur toute la largeur), les petites épreuves se placent côte à côte. */
+.band { display: grid; grid-template-columns: 1fr 1fr; column-gap: 2vw; align-items: start; margin-bottom: calc(var(--row-h) * .25); }
+.band > h2 { grid-column: 1 / -1; }
+.col { min-width: 0; }
+.sec + .sec { margin-top: calc(var(--row-h) * .25); }
 h2 {
     font-size: calc(var(--font-row) * 1.1);
     background: var(--title);
@@ -319,15 +322,62 @@ footer .qr svg { display: block; flex: none; width: 15vh; height: 15vh; border-r
              + '</div>';
     }
 
-    function sectionHtml(section) {
+    // Le titre d'une épreuve (avec, en classement à la volée N, la volée de comparaison).
+    function titleHtml(section) {
         var note = '';
         if (section.eq > 0) {
             note = ' <small class="eq">· à la volée ' + esc(section.eqe || section.eq)
                  + (status && status.nd > 1 && section.eqd && section.eqd !== status.d ? ' · distance ' + esc(section.eqd) : '') + '</small>';
         }
-        return '<section data-descr="' + esc(section.descr) + '"><h2>' + esc(section.descr) + note + '</h2>'
-             + section.items.map(function (it) { return rowHtml(section, it); }).join('')
-             + '</section>';
+        return '<h2>' + esc(section.descr) + note + '</h2>';
+    }
+
+    function rowsHtml(section, from, to) {
+        return section.items.slice(from, to).map(function (it) { return rowHtml(section, it); }).join('');
+    }
+
+    // Une épreuve dans une seule colonne.
+    function singleHtml(section) {
+        return '<div class="sec">' + titleHtml(section) + rowsHtml(section, 0, section.items.length) + '</div>';
+    }
+
+    // Une épreuve sur les deux colonnes : le titre sur toute la largeur, la première moitié des
+    // archers à gauche, le reste à droite.
+    function splitHtml(section) {
+        var half = Math.ceil(section.items.length / 2);
+        return '<div class="band sec">' + titleHtml(section)
+             + '<div class="col">' + rowsHtml(section, 0, half) + '</div>'
+             + '<div class="col">' + rowsHtml(section, half, section.items.length) + '</div></div>';
+    }
+
+    // Les petites épreuves consécutives sont réparties sur deux colonnes, chacune dans la
+    // colonne la plus courte. Une petite épreuve isolée, elle, s'étale sur les deux colonnes.
+    function runHtml(run) {
+        if (run.length === 1) { return splitHtml(run[0]); }
+        var cols = [[], []], h = [0, 0];
+        run.forEach(function (s) {
+            var c = h[0] <= h[1] ? 0 : 1;
+            cols[c].push(s);
+            h[c] += 1 + s.items.length;
+        });
+        return '<div class="band">' + cols.map(function (c) {
+            return '<div class="col">' + c.map(singleHtml).join('') + '</div>';
+        }).join('') + '</div>';
+    }
+
+    var SPLIT_OVER = 6;   // au-delà de ce nombre d'archers, une épreuve passe sur deux colonnes
+
+    function layoutHtml(sections) {
+        var html = '', run = [];
+        sections.forEach(function (s) {
+            if (s.items.length > SPLIT_OVER) {
+                if (run.length) { html += runHtml(run); run = []; }
+                html += splitHtml(s);
+            } else {
+                run.push(s);
+            }
+        });
+        return html + (run.length ? runHtml(run) : '');
     }
 
     // En-tête : la distance et la volée en cours (la volée la plus avancée parmi
@@ -363,7 +413,7 @@ footer .qr svg { display: block; flex: none; width: 15vh; height: 15vh; border-r
         });
         arrows = { na: na || 3, any: na > 0 };
 
-        var body = sections.map(sectionHtml).join('');
+        var body = layoutHtml(sections);
 
         // Le contenu est rendu deux fois : quand la première copie est sortie
         // par le haut, la seconde occupe déjà l'écran, et on ramène le décalage
@@ -387,7 +437,7 @@ footer .qr svg { display: block; flex: none; width: 15vh; height: 15vh; border-r
         loopH = copy ? copy.offsetHeight : 0;
 
         anchors = [];
-        var sections = copy ? copy.querySelectorAll('section') : [];
+        var sections = copy ? copy.querySelectorAll('.sec') : [];
         for (var i = 0; i < sections.length; i++) {
             anchors.push({ top: sections[i].offsetTop });
         }

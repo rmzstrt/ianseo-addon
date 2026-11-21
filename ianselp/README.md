@@ -31,11 +31,15 @@ Testé sur IANSEO 2026-03-01 (rev 319), PHP 8.2, MariaDB.
 
 ## Fonctionnement
 
-Les épreuves sont réparties sur **deux colonnes** (une épreuve ne se coupe pas
-en deux), dans un **flux continu** qui défile vers le haut et reboucle sans
-coupure : le contenu est rendu deux fois, et quand la première copie sort par le
-haut, on retranche exactement sa hauteur au décalage — la seconde occupe alors la
-même position au pixel près.
+L'écran a **deux colonnes**, sans jamais en laisser une vide : une épreuve de
+**plus de 6 archers** s'étale sur les deux colonnes (titre sur toute la largeur,
+première moitié des archers à gauche, le reste à droite) ; les **petites
+épreuves** se placent côte à côte, chacune dans la colonne la plus courte, et une
+petite épreuve isolée s'étale elle aussi sur les deux colonnes. Le tout forme un
+**flux continu** qui défile vers le haut et reboucle sans coupure : le contenu est
+rendu deux fois, et quand la première copie sort par le haut, on retranche
+exactement sa hauteur au décalage — la seconde occupe alors la même position au
+pixel près. Le seuil est la constante `SPLIT_OVER` de `live.php`.
 
 Chaque ligne donne : le rang, le nom et le club, **les flèches de la dernière
 volée** en pastilles aux couleurs de la cible (10-9 jaune, 8-7 rouge, 6-5 bleu,

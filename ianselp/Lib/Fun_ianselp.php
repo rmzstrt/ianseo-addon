@@ -213,12 +213,17 @@ function ianselp_DemoRanking()
     };
 
     $sections = array();
-    foreach (array('S1HCL' => 'Sénior 1 Homme Arc Classique',
-                   'S1FCL' => 'Sénior 1 Femme Arc Classique',
-                   'S3HCO' => 'Sénior 3 Homme Arc à Poulies') as $code => $descr) {
+    // Des épreuves de tailles variées : plus de 6 archers (sur deux colonnes) et de petites (côte à côte).
+    foreach (array('S1HCL' => array('Sénior 1 Homme Arc Classique', 11),
+                   'S1FCL' => array('Sénior 1 Femme Arc Classique', 4),
+                   'S3HCO' => array('Sénior 3 Homme Arc à Poulies', 3),
+                   'S2HCL' => array('Sénior 2 Homme Arc Classique', 8),
+                   'U18FCL' => array('U18 Femme Arc Classique', 2),
+                   'U13HCL' => array('U13 Homme Arc Classique', 5)) as $code => $def) {
+        list($descr, $count) = $def;
         $items = array();
         $score = 580;
-        for ($i = 0; $i < 11; $i++) {
+        for ($i = 0; $i < $count; $i++) {
             $score -= rand(3, 14);
             $la = $randArrows(3);
             $items[] = array(
