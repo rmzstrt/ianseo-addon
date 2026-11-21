@@ -334,23 +334,174 @@ function ianselp_StageLogic(array $sections, array $rows, array $plan, array $ch
         $sec['ends']    = $plan[$firstChaser['s']]['ends'];
         $sec['eqTotal'] = count($ranked);
         $sec['eqBest']  = $ranked ? $ranked[0]['score'] : null;
+
+        // La volée N, exprimée comme à l'arc : volée e de la distance d (sur n volées).
+        $loc = ianselp_LocateEnd($plan[$firstChaser['s']]['dists'], $N);
+        $sec['eqe'] = $loc ? $loc[1] : $N;
+        $sec['eqd'] = $loc ? $loc[0] : 1;
+        $sec['eqn'] = $loc ? $loc[2] : $sec['ends'];
     }
     unset($sec);
 
     return $sections;
 }
 
+/** Nombre de volées complètes (distances enchaînées ; on s'arrête à la première volée incomplète). */
+function ianselp_EndsDone(array $dists, array $strings)
+{
+    $n = 0;
+    foreach ($dists as $d => $def) {
+        $str = isset($strings[$d]) ? (string)$strings[$d] : '';
+        for ($k = 0; $k < $def['ends']; $k++) {
+            $seg = substr($str, $k * $def['arrows'], $def['arrows']);
+            if (strlen($seg) < $def['arrows'] || strpos($seg, ' ') !== false) {
+                return $n;
+            }
+            $n++;
+        }
+    }
+    return $n;
+}
+
 /**
- * Point d'entrée : applique le classement à volée équivalente quand il le faut.
+ * Où tombe la volée g (numérotée de 1, distances enchaînées).
  *
- * @return array ['sections' => ..., 'multi' => vrai s'il y a plusieurs départs]
+ * @return array|null [n° de distance, n° de volée dans cette distance, volées de cette distance]
+ */
+function ianselp_LocateEnd(array $dists, $g)
+{
+    foreach ($dists as $d => $def) {
+        if ($g <= $def['ends']) {
+            return array((int)$d, (int)$g, (int)$def['ends']);
+        }
+        $g -= $def['ends'];
+    }
+    return null;
+}
+
+/**
+ * Flèches de la volée g : une paire [libellé, valeur] par flèche (« 10 », « X »,
+ * « M »...), ou null si la volée n'est pas complète.
+ */
+function ianselp_EndArrows(array $dists, array $strings, $g)
+{
+    global $LetterPoint;
+
+    $loc = ianselp_LocateEnd($dists, $g);
+    if (!$loc) {
+        return null;
+    }
+    $def = $dists[$loc[0]];
+    $str = isset($strings[$loc[0]]) ? (string)$strings[$loc[0]] : '';
+    $seg = substr($str, ($loc[1] - 1) * $def['arrows'], $def['arrows']);
+    if (strlen($seg) < $def['arrows'] || strpos($seg, ' ') !== false) {
+        return null;
+    }
+
+    $out = array();
+    for ($i = 0; $i < strlen($seg); $i++) {
+        $c = strtoupper($seg[$i]);
+        $out[] = isset($LetterPoint[$c])
+            ? array(rtrim((string)$LetterPoint[$c]['P'], '$'), (int)$LetterPoint[$c]['N'])
+            : array('?', 0);
+    }
+    return $out;
+}
+
+/**
+ * Ajoute à chaque archer les flèches de sa dernière volée.
+ *
+ * Dans un classement à la volée N, c'est la volée N pour tout le monde (un archer
+ * en retard garde sa propre dernière volée). Champs ajoutés :
+ *   la  flèches [[libellé, valeur], ...]      lv  score de la volée
+ *   ld  distance                             le  volée dans la distance
+ *   lg  volée depuis le début                lp  1 si l'archer n'a pas fini
+ */
+function ianselp_AttachLastEnd(array $sections, array $rows, array $plan)
+{
+    foreach ($sections as &$sec) {
+        $eqEnd = !empty($sec['eq']) ? (int)$sec['eq'] : 0;
+        foreach ($sec['items'] as &$it) {
+            $id = (int)$it['id'];
+            $s  = (int)$it['session'];
+            if (!isset($rows[$id]) || !isset($plan[$s]) || !is_numeric($it['score'])) {
+                continue;
+            }
+            $dists = $plan[$s]['dists'];
+            $done  = ianselp_EndsDone($dists, $rows[$id]['strings']);
+            $g     = $eqEnd > 0 ? min($eqEnd, $done) : $done;
+            if ($g < 1) {
+                continue;
+            }
+            $arrows = ianselp_EndArrows($dists, $rows[$id]['strings'], $g);
+            $loc    = ianselp_LocateEnd($dists, $g);
+            if (!$arrows || !$loc) {
+                continue;
+            }
+            $it['la'] = $arrows;
+            $it['lv'] = array_sum(array_map(function ($a) { return $a[1]; }, $arrows));
+            $it['ld'] = $loc[0];
+            $it['le'] = $loc[1];
+            $it['lg'] = $g;
+            $it['lp'] = ($rows[$id]['hits'] >= $plan[$s]['arrows'] || $done >= $plan[$s]['ends']) ? 0 : 1;
+        }
+        unset($it);
+    }
+    unset($sec);
+    return $sections;
+}
+
+/**
+ * Où en est le tir, pour l'en-tête de l'écran : la volée la plus avancée parmi
+ * les archers qui n'ont pas fini (sinon, la dernière volée de tout le monde).
+ *
+ * @return array|null g = volée depuis le début, s = départ, d = distance, e = volée dans la
+ *                    distance, n = volées de cette distance, nd = nombre de
+ *                    distances, done = tout est fini
+ */
+function ianselp_Status(array $sections, array $plan)
+{
+    $running = null;
+    $any     = null;
+    foreach ($sections as $sec) {
+        foreach ($sec['items'] as $it) {
+            if (!isset($it['lg'])) {
+                continue;
+            }
+            $cand = array((int)$it['lg'], (int)$it['session']);
+            if ($any === null || $cand[0] > $any[0]) {
+                $any = $cand;
+            }
+            if ($it['lp'] && ($running === null || $cand[0] > $running[0])) {
+                $running = $cand;
+            }
+        }
+    }
+    $pick = $running !== null ? $running : $any;
+    if ($pick === null || !isset($plan[$pick[1]])) {
+        return null;
+    }
+    $loc = ianselp_LocateEnd($plan[$pick[1]]['dists'], $pick[0]);
+    if (!$loc) {
+        return null;
+    }
+    return array('g' => $pick[0], 's' => $pick[1], 'd' => $loc[0], 'e' => $loc[1], 'n' => $loc[2],
+                 'nd' => count($plan[$pick[1]]['dists']), 'done' => ($running === null));
+}
+
+/**
+ * Point d'entrée : applique le classement à volée équivalente quand il le faut,
+ * puis ajoute à chaque archer les flèches de sa dernière volée.
+ *
+ * @return array ['sections' => ..., 'multi' => vrai s'il y a plusieurs départs,
+ *                'status' => où en est le tir (voir ianselp_Status), ou null]
  */
 function ianselp_SplitStages($TourId, array $sections)
 {
     $plan  = ianselp_SessionPlan($TourId);
     $multi = count($plan) > 1;
-    if (!$multi || !$sections) {
-        return array('sections' => $sections, 'multi' => $multi);
+    if (!$plan || !$sections) {
+        return array('sections' => $sections, 'multi' => $multi, 'status' => null);
     }
 
     // Tableau des points par lettre ($LetterPoint) ; défini au niveau global par le fichier.
@@ -359,8 +510,8 @@ function ianselp_SplitStages($TourId, array $sections)
     $Tour = safe_fetch(safe_r_sql("SELECT ToNumDist FROM Tournament WHERE ToId=" . StrSafe_DB($TourId)));
     $rows = ianselp_StageRows($TourId, $Tour ? $Tour->ToNumDist : 1);
 
-    return array(
-        'sections' => ianselp_StageLogic($sections, $rows, $plan, ianselp_StageChars($TourId)),
-        'multi'    => true,
-    );
+    $sections = ianselp_StageLogic($sections, $rows, $plan, ianselp_StageChars($TourId));
+    $sections = ianselp_AttachLastEnd($sections, $rows, $plan);
+
+    return array('sections' => $sections, 'multi' => $multi, 'status' => ianselp_Status($sections, $plan));
 }

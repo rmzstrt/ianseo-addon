@@ -128,7 +128,7 @@ function ianselp_Ranking($TourId, array $events, $dist = 0)
 
     $rank = Obj_RankFactory::create('Abs', $opts);
     if (!$rank) {
-        return array('lastUpdate' => 0, 'multi' => false, 'sections' => array());
+        return array('lastUpdate' => 0, 'multi' => false, 'status' => null, 'sections' => array());
     }
     $rank->read();
     $data = $rank->getData();
@@ -174,15 +174,17 @@ function ianselp_Ranking($TourId, array $events, $dist = 0)
 
     // Plusieurs départs : on sépare les archers terminés des archers en cours
     // (voir Fun_ianselp_departs.php). Sans objet pour le classement d'une seule distance.
-    $multi = false;
+    $multi  = false;
+    $status = null;
     if ((int)$dist === 0 && $sections) {
         require_once(dirname(__FILE__) . '/Fun_ianselp_departs.php');
         $split    = ianselp_SplitStages($TourId, $sections);
         $sections = $split['sections'];
         $multi    = $split['multi'];
+        $status   = $split['status'];
     }
 
-    return array('lastUpdate' => (int)$lastUpdate, 'multi' => $multi, 'sections' => $sections);
+    return array('lastUpdate' => (int)$lastUpdate, 'multi' => $multi, 'status' => $status, 'sections' => $sections);
 }
 
 /**
@@ -199,6 +201,17 @@ function ianselp_DemoRanking()
     );
     $clubs = array('ASPTT BASTIA', 'ARC CLUB AJACCIO', 'CIE DE CORTE', 'ARCHERS DU CAP');
 
+    // Flèches d'une volée : paires [libellé, valeur], comme celles de Fun_ianselp_departs.php.
+    $randArrows = function ($n) {
+        $pool = array(array('10', 10), array('10', 10), array('X', 10), array('9', 9), array('9', 9), array('9', 9), array('8', 8),
+                      array('8', 8), array('7', 7), array('6', 6), array('5', 5), array('4', 4), array('3', 3), array('1', 1), array('M', 0));
+        $out = array();
+        for ($i = 0; $i < $n; $i++) {
+            $out[] = $pool[rand(0, count($pool) - 1)];
+        }
+        return $out;
+    };
+
     $sections = array();
     foreach (array('S1HCL' => 'Sénior 1 Homme Arc Classique',
                    'S1FCL' => 'Sénior 1 Femme Arc Classique',
@@ -207,6 +220,7 @@ function ianselp_DemoRanking()
         $score = 580;
         for ($i = 0; $i < 11; $i++) {
             $score -= rand(3, 14);
+            $la = $randArrows(3);
             $items[] = array(
                 'rank'    => $i + 1,
                 'id'      => $code . '-' . $i,
@@ -218,6 +232,12 @@ function ianselp_DemoRanking()
                 'gold'    => rand(10, 30),
                 'xnine'   => rand(2, 15),
                 'hits'    => 60,
+                'la'      => $la,
+                'lv'      => array_sum(array_column($la, 1)),
+                'ld'      => 2,
+                'le'      => 10,
+                'lg'      => 20,
+                'lp'      => 0,
             );
         }
         $sections[] = array('event' => $code, 'descr' => $descr, 'items' => $items);
@@ -229,6 +249,7 @@ function ianselp_DemoRanking()
     $rows = array();
     foreach ($sections[0]['items'] as $i => $it) {
         $prog = ($i % 3 === 1);
+        $la   = $randArrows(3);
         $rows[] = array(
             'rank'    => '',
             'id'      => $it['id'],
@@ -242,6 +263,12 @@ function ianselp_DemoRanking()
             'hits'    => $prog ? 9 : 60,
             'final'   => $prog ? null : (string)$it['score'],
             'end'     => $prog ? 3 : null,
+            'la'      => $la,
+            'lv'      => array_sum(array_column($la, 1)),
+            'ld'      => 1,
+            'le'      => 3,
+            'lg'      => 3,
+            'lp'      => $prog ? 1 : 0,
         );
     }
     usort($rows, function ($a, $b) { return $b['score'] - $a['score']; });
@@ -253,8 +280,13 @@ function ianselp_DemoRanking()
     $sections[0]['ends']    = 20;
     $sections[0]['eqTotal'] = count($rows);
     $sections[0]['eqBest']  = $rows[0]['score'];
+    $sections[0]['eqe']     = 3;
+    $sections[0]['eqd']     = 1;
+    $sections[0]['eqn']     = 10;
 
-    return array('lastUpdate' => time(), 'multi' => true, 'sections' => $sections);
+    return array('lastUpdate' => time(), 'multi' => true,
+                 'status' => array('g' => 3, 's' => 2, 'd' => 1, 'e' => 3, 'n' => 10, 'nd' => 2, 'done' => false),
+                 'sections' => $sections);
 }
 
 /**

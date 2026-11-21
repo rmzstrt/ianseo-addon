@@ -31,11 +31,23 @@ Testé sur IANSEO 2026-03-01 (rev 319), PHP 8.2, MariaDB.
 
 ## Fonctionnement
 
-Toutes les épreuves sont rendues à la suite dans un **seul flux continu**, qui
-défile vers le haut et reboucle sans coupure : le contenu est rendu deux fois,
-et quand la première copie sort par le haut, on retranche exactement sa hauteur
-au décalage — la seconde occupe alors la même position au pixel près. Le titre
-en haut de l'écran suit l'épreuve en cours de passage.
+Les épreuves sont réparties sur **deux colonnes** (une épreuve ne se coupe pas
+en deux), dans un **flux continu** qui défile vers le haut et reboucle sans
+coupure : le contenu est rendu deux fois, et quand la première copie sort par le
+haut, on retranche exactement sa hauteur au décalage — la seconde occupe alors la
+même position au pixel près.
+
+Chaque ligne donne : le rang, le nom et le club, **les flèches de la dernière
+volée** en pastilles aux couleurs de la cible (10-9 jaune, 8-7 rouge, 6-5 bleu,
+4-3 noir, 2-1 blanc, manqué gris), **le score de cette volée** (encadré) et le
+total. Les flèches sont lues dans les arrowstrings (`QuD<n>Arrowstring`) ; un
+archer dont seuls les totaux ont été saisis n'a pas de pastilles. L'**en-tête**
+indique le départ (s'il y en a plusieurs), la distance et la volée en cours
+(« Départ 2 · Distance 1 · Volée 3/10 »), prises à l'archer le plus avancé parmi
+ceux qui n'ont pas fini. Un archer en cours qui
+n'est pas à cette volée porte son propre numéro (« V3 ») à gauche de ses flèches.
+Il n'y a pas de ligne de titres de colonnes et les colonnes « 10 » et « 9 » ne
+sont plus affichées.
 
 Le défilement est piloté par `setInterval` et non par `requestAnimationFrame` :
 rAF est suspendu dès que la fenêtre passe à l'arrière-plan, ce qui figerait un
@@ -60,12 +72,13 @@ thème est donc clair :
   une fois l'image délavée) ;
 - **grands aplats bleu foncé à texte blanc** pour l'en-tête, le pied d'écran et
   les titres d'épreuve ;
-- pas de gris moyens ni de zébrures pâles, qui disparaissent en plein jour : des
-  traits épais séparent les lignes ;
-- podium en pastilles pleines (or, argent, bronze) à texte noir ;
+- pas de gris moyens ni de zébrures pâles, qui disparaissent en plein jour : les
+  lignes ont toutes le même fond, séparées par un trait épais ;
+- seul le podium est en couleur : pastilles pleines or, argent, bronze à texte
+  noir ;
 - avec plusieurs départs, une pastille de couleur par départ (D1 bleu, D2
-  orange foncé, D3 vert, D4 violet) et les archers en cours sur fond ambre avec
-  une barre orange.
+  orange foncé, D3 vert, D4 violet) ; les archers en cours se repèrent à « En
+  cours » en orange sous leur nom.
 
 Toutes les couleurs sont des variables CSS en tête de `live.php` (`:root`).
 

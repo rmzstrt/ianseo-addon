@@ -152,6 +152,20 @@ body {
 .who .sub { font-size: 12px; margin-top: 2px; }
 .who .live { color: var(--accent); }
 
+/* Flèches de la dernière volée, aux couleurs de la cible, et score de la volée. */
+.arr { display: flex; align-items: center; gap: 4px; margin-top: 5px; }
+.a { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 6px;
+     font-size: 12px; font-weight: 800; }
+.a.g { background: #ffd800; color: #000; }
+.a.r { background: #e3262b; color: #fff; }
+.a.b { background: #1e90e6; color: #000; }
+.a.k { background: #1b1b1b; color: #fff; }
+.a.w { background: #fff; color: #000; box-shadow: inset 0 0 0 2px #1b1b1b; }
+.a.m { background: #d1d5db; color: #374151; box-shadow: inset 0 0 0 2px #6b7280; }
+.arr .es { margin-left: 4px; min-width: 32px; text-align: center; font-size: 14px; font-weight: 800; color: var(--fg);
+           background: var(--hl); box-shadow: inset 0 0 0 2px var(--accent); border-radius: 6px; padding: 1px 5px;
+           font-variant-numeric: tabular-nums; }
+
 .sc { text-align: right; }
 .sc b { display: block; font-size: 24px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .sc small { display: block; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -204,6 +218,7 @@ footer { padding: 18px 16px calc(24px + env(safe-area-inset-bottom)); font-size:
     var loaded   = false;
     var failed   = false;
     var multi    = false;                    // plusieurs départs : on précise « Départ 2 »
+    var distCount = 1;                       // nombre de distances : on précise « distance 2 » s'il y en a plusieurs
     var lastOk   = 0;
     var query    = '';
     var view     = null;                     // archer ouvert depuis la liste : { event, key }
@@ -250,7 +265,8 @@ footer { padding: 18px 16px calc(24px + env(safe-area-inset-bottom)); font-size:
                 descr:   sec.descr,
                 // Classement à la volée N (voir Lib/Fun_ianselp_departs.php) : 0 = classement officiel.
                 eq:      sec.eq || 0,
-                eqEnds:  sec.ends || 0,
+                eqe:     sec.eqe || sec.eq || 0,   // volée de comparaison dans la distance
+                eqd:     sec.eqd || 1,             // et cette distance
                 rows:    []
             };
             sec.items.forEach(function (it) {
@@ -267,9 +283,10 @@ footer { padding: 18px 16px calc(24px + env(safe-area-inset-bottom)); font-size:
                     xnine:   it.xnine,
                     session: it.session,
                     eq:      cat.eq,
-                    eqEnds:  cat.eqEnds,
                     final:   (it.final === undefined ? null : it.final),   // score final d'un archer terminé
                     end:     (it.end === undefined ? null : it.end),       // volées d'un archer en cours
+                    la:      it.la || null,                                // flèches de la dernière volée
+                    lv:      it.lv,                                        // et score de cette volée
                     hay:     norm(it.athlete + ' ' + it.club)
                 };
                 cat.rows.push(a);
@@ -287,6 +304,11 @@ footer { padding: 18px 16px calc(24px + env(safe-area-inset-bottom)); font-size:
 
     // Une ligne : rang, archer, score. En liste de résultats (o.open), toucher la ligne
     // ouvre le classement de la catégorie ; o.cat y ajoute le nom de la catégorie.
+    // Couleur d'une flèche selon sa valeur, comme les anneaux de la cible.
+    function arrowClass(n) {
+        return n >= 9 ? 'g' : n >= 7 ? 'r' : n >= 5 ? 'b' : n >= 3 ? 'k' : n >= 1 ? 'w' : 'm';
+    }
+
     function rowHtml(a, o) {
         var eq = a.eq > 0;
         var r = parseInt(a.rank, 10);
@@ -303,16 +325,22 @@ footer { padding: 18px 16px calc(24px + env(safe-area-inset-bottom)); font-size:
         if (a.target) { sub.push('Cible ' + esc(a.target)); }
 
         var state = '';
-        if (eq && a.end !== null) { state = '<span class="sub live">En cours · volée ' + esc(a.end) + '/' + esc(a.eqEnds) + '</span>'; }
+        if (eq && a.end !== null) { state = '<span class="sub live">En cours</span>'; }
         else if (eq && a.final !== null) { state = '<span class="sub">Score final ' + esc(a.final) + '</span>'; }
 
         var det = /^\d+$/.test(String(a.score))
             ? esc(a.gold) + '&times;' + esc(labels.gold) + ' &middot; ' + esc(a.xnine) + '&times;' + esc(labels.xnine)
             : '';
 
+        // Flèches de la dernière volée (aux couleurs de la cible) et score de cette volée.
+        var arr = a.la
+            ? '<span class="arr">' + a.la.map(function (x) { return '<span class="a ' + arrowClass(x[1]) + '">' + esc(x[0]) + '</span>'; }).join('')
+              + '<b class="es" title="Score de la volée">' + esc(a.lv) + '</b></span>'
+            : '';
+
         var inner = '<div class="rk' + rkCls + '">' + rk + '</div>'
                   + '<div class="who"><b>' + esc(a.athlete) + '</b><span class="club">' + esc(a.club) + '</span>'
-                  +   (sub.length ? '<span class="sub">' + sub.join(' &middot; ') + '</span>' : '') + state + '</div>'
+                  +   (sub.length ? '<span class="sub">' + sub.join(' &middot; ') + '</span>' : '') + state + arr + '</div>'
                   + '<div class="sc"><b>' + esc(a.score) + '</b><small>' + det + '</small></div>';
 
         var pick = o.open
@@ -326,9 +354,10 @@ footer { padding: 18px 16px calc(24px + env(safe-area-inset-bottom)); font-size:
         var head = '<div class="cat-head">'
                  + (o.back ? '<button class="back" type="button">&lsaquo; Retour</button>' : '')
                  + '<h2>' + esc(cat.descr) + '</h2>'
-                 + '<p>' + plural(cat.rows.length, 'archer') + (cat.eq ? ' &middot; classement à la volée ' + esc(cat.eq) + '/' + esc(cat.eqEnds) : '') + '</p>'
-                 + (cat.eq ? '<p class="note">Les archers du départ précédent sont comptés après ' + plural(cat.eq, 'volée')
-                           + ', comme s\'ils tiraient en même temps que ceux du départ en cours.</p>' : '')
+                 + '<p>' + plural(cat.rows.length, 'archer')
+                 + (cat.eq ? ' &middot; classement à la volée ' + esc(cat.eqe) + (distCount > 1 ? ' de la distance ' + esc(cat.eqd) : '') : '') + '</p>'
+                 + (cat.eq ? '<p class="note">Les archers du départ précédent sont comptés à la même volée, '
+                           + 'comme s\'ils tiraient en même temps que ceux du départ en cours.</p>' : '')
                  + '</div>';
         return '<section class="cat">' + head
              + cat.rows.map(function (a) { return rowHtml(a, { sel: a.key === o.sel }); }).join('') + '</section>';
@@ -452,6 +481,7 @@ footer { padding: 18px 16px calc(24px + env(safe-area-inset-bottom)); font-size:
                     'Scores provisoires, actualisés toutes les ' + Math.max(refresh, MIN_REFRESH) + ' secondes. Un archer apparaît dès que ses premières flèches sont enregistrées.';
 
                 multi = !!json.multi;
+                distCount = (json.status && json.status.nd) ? json.status.nd : 1;
                 var flat = flatten(json.sections || []);
                 all  = flat.list;
                 cats = flat.cats;

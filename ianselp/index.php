@@ -180,7 +180,7 @@ include('Common/Templates/head.php');
     </tr>
 
     <tr class="Modifica">
-        <td>Lignes visibles à l'écran</td>
+        <td>Lignes visibles par colonne</td>
         <td>
             <input type="number" name="rows" min="4" max="40" value="<?php echo (int)$cfg['rows']; ?>">
             <span style="color:#777;">(pilote la taille du texte : moins de lignes = plus gros)</span>
