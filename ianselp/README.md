@@ -216,3 +216,11 @@ Si l’ouverture ou la communication entre onglets est bloquée, télécharger l
 classement .json et l’importer dans **Qualifications → Importer un classement
 IANSEO**. Le PDF reste utilisable. Ne pas installer cette intégration sur un
 serveur de concours en cours sans l’essayer sur une copie.
+
+
+Avant l’envoi, cochez les âges (U13 à S3) et les armes souhaités. Choisissez
+des tableaux par arme, classique + barebow avec poulies à part, ou un
+tableau pour toutes les armes cochées. Choisissez ensuite hommes, femmes,
+mixte ou hommes/femmes séparés. Les effectifs apparaissent avant l’envoi.
+L’appli Duels reprend les groupes et permet de choisir le nombre de qualifiés
+pour chacun ; un groupe de moins de deux archers ne génère pas de duel.

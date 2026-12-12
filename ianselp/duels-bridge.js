@@ -14,12 +14,40 @@
   try {
     destination.value = validOrigin(localStorage.getItem(storageKey) || '') || '';
   } catch {}
-  const payload = JSON.parse(document.getElementById('duels-payload').textContent);
+  const source = JSON.parse(document.getElementById('duels-payload').textContent);
+  const filters = document.getElementById('duels-filters');
+  const summary = document.getElementById('duels-selection');
+  const groupLabels = document.getElementById('duels-groups');
+  const warning = document.getElementById('duels-groups-warning');
+  const saveButton = document.getElementById('save-duels');
+  function select() {
+    return IanseoDuelFilters.selectGroups(source, {
+      ages: [...filters.querySelectorAll('[name="duels-age"]:checked')].map(e=>e.value),
+      weapons: [...filters.querySelectorAll('[name="duels-weapon"]:checked')].map(e=>e.value),
+      sex: filters.querySelector('[name="duels-sex"]:checked')?.value || 'mixed',
+      weaponMode: document.getElementById('duels-weapon-mode').value
+    });
+  }
+  function refresh() {
+    const {transfer,groups,archived,unknownSex}=select();
+    summary.textContent=transfer.players.length+' / '+source.players.length+' archers retenus pour '+groups.length+' tableau'+(groups.length===1?'':'x')+'.';
+    groupLabels.textContent=groups.map(g=>g.name+' : '+g.count+(g.count<2?' (pas de duel possible)':'')).join(' · ');
+    const notes=[];
+    if(archived)notes.push(archived+' archer(s) hors des âges U13 à S3 ou sans âge reconnu.');
+    if(unknownSex)notes.push(unknownSex+' archer(s) sans sexe reconnu, disponibles uniquement en mixte.');
+    if(groups.some(g=>g.count<2))notes.push('Un tableau d’un seul archer est désactivé dans Duels.');
+    if(document.getElementById('duels-weapon-mode').value==='merged')notes.push('Ne mélangez les armes que si les scores sont comparables.');
+    warning.textContent=notes.join(' ');
+    const playable=groups.some(g=>g.count>=2);
+    openButton.disabled=saveButton.disabled=!playable;
+  }
   const info = document.getElementById('duels-status');
   const openButton = document.getElementById('open-duels');
   let cancel = () => {};
   openButton.onclick = () => {
     cancel();
+    const {transfer:payload,groups}=select();
+    if(!groups.some(g=>g.count>=2))return;
     const site = validOrigin(destination.value);
     if (!site) {
       info.textContent = 'Saisissez l’adresse HTTPS de votre appli Duels sur chatgpt.site, sans page ni paramètres.';
@@ -51,7 +79,9 @@
     }, 45000);
     cancel = () => { clearTimeout(timeout); window.removeEventListener('message', receive); };
   };
-  document.getElementById('save-duels').onclick = () => {
+  saveButton.onclick = () => {
+    const {transfer:payload,groups}=select();
+    if(!groups.some(g=>g.count>=2))return;
     const url = URL.createObjectURL(new Blob([JSON.stringify(payload)], {type:'application/json'}));
     const a = document.createElement('a');
     a.href=url;
@@ -59,4 +89,9 @@
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
+  filters.onchange=refresh;
+  for(const [id,value] of [['duels-ages-all',true],['duels-ages-none',false]]){
+    document.getElementById(id).onclick=()=>{filters.querySelectorAll('[name="duels-age"]').forEach(e=>e.checked=value);refresh();};
+  }
+  refresh();
 })();

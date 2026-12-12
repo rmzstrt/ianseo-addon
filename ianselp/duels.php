@@ -21,10 +21,24 @@ if (!$Tour) {
     http_response_code(404);
     exit;
 }
-$divisions = [];
-$entries = safe_r_sql('SELECT EnId, EnDivision FROM Entries WHERE EnTournament=' . StrSafe_DB($TourId) . ' AND EnAthlete=1');
+$entriesById = [];
+$ages = ['U13','U15','U18','U21','S1','S2','S3'];
+$entries = safe_r_sql('SELECT EnId, EnDivision, EnClass, EnSex FROM Entries WHERE EnTournament=' . StrSafe_DB($TourId) . ' AND EnAthlete=1');
 while ($entry = safe_fetch($entries)) {
-    $divisions[(string)$entry->EnId] = strtoupper(trim((string)$entry->EnDivision));
+    $class = strtoupper(trim((string)$entry->EnClass));
+    // French result profiles can use either H/F or M/W class suffixes.
+    preg_match('/^(U13|U15|U18|U21|S1|S2|S3)([HFMW])?$/D', $class, $parts);
+    $sex = $parts[2] ?? '';
+    $sex = in_array($sex, ['H','M'], true) ? 'h' : (in_array($sex, ['F','W'], true) ? 'f' : '');
+    if ($sex === '') {
+        $sexCode = (string)($entry->EnSex ?? '');
+        $sex = $sexCode === '0' ? 'h' : ($sexCode === '1' ? 'f' : '');
+    }
+    $entriesById[(string)$entry->EnId] = [
+        'division'=>strtoupper(trim((string)$entry->EnDivision)),
+        'age'=>$parts[1] ?? '',
+        'sex'=>$sex,
+    ];
 }
 $mapping = ['CO'=>'CO', 'CL'=>'CL', 'OPCL'=>'CL', 'BB'=>'BB', 'NU'=>'BB', 'OPBB'=>'BB', 'OPCO'=>'CO'];
 
@@ -48,7 +62,8 @@ try {
     foreach (($data['sections'] ?? []) as $section) {
         foreach (($section['items'] ?? []) as $item) {
             $id = (string)($item['id'] ?? '');
-            $weapon = $mapping[$divisions[$id] ?? ''] ?? null;
+            $entry = $entriesById[$id] ?? [];
+            $weapon = $mapping[$entry['division'] ?? ''] ?? null;
             $name = trim((string)($item['athlete'] ?? ''));
             if (!$id || !$weapon || $name === '' || strlen($name) > 250 ||
                 !$number($item['rank'] ?? null) || (int)$item['rank'] <= 0 ||
@@ -58,7 +73,8 @@ try {
                 continue;
             }
             $player = ['name'=>$name,'weapon'=>$weapon,'score'=>(int)$item['score'],
-                       'ten'=>(int)$item['gold'],'nine'=>(int)$item['xnine']];
+                       'ten'=>(int)$item['gold'],'nine'=>(int)$item['xnine'],
+                       'age'=>$entry['age'],'sex'=>$entry['sex']];
             if (isset($seen[$id])) {
                 if ($seen[$id] !== $player) {
                     throw new RuntimeException('Un archer figure avec des scores différents dans plusieurs épreuves.');
@@ -95,18 +111,58 @@ include('Common/Templates/head.php');
 <?php if (!$payload): ?>
 <p role="alert"><?= htmlspecialchars($error ?: 'Classement illisible.', ENT_QUOTES, 'UTF-8') ?></p>
 <?php else: ?>
-<p><?= count($players) ?> archers prêts à transférer. <?= $ignored ?> lignes écartées (non classées, forfaits ou armes non prises en charge).</p>
+<p><?= count($players) ?> archers classés. <?= $ignored ?> lignes écartées (non classées, forfaits ou armes non prises en charge).</p>
 <?php if (count($hits) > 1): ?>
 <p role="alert"><strong>À vérifier :</strong> le nombre de flèches enregistrées varie selon les archers. Certains départs peuvent ne pas être terminés.</p>
 <?php endif; ?>
+<style>
+.duels-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:.8rem;max-width:980px;margin:1.2rem 0}
+.duels-filters fieldset{margin:0;padding:.6rem;min-width:0}
+.duels-filters legend{font-weight:bold}
+.duels-pick{display:inline-flex;align-items:center;padding:.34rem .5rem;margin:.13rem;border:1px solid #8da1b3;border-radius:.28rem;background:white;color:#0a2c46;cursor:pointer}
+.duels-pick:has(input:checked){background:#dcecff;border-color:#1b5b95;font-weight:bold}
+.duels-pick input{margin:0 .4rem 0 0}
+.duels-select,.duels-select label{display:block;margin:.35rem 0}
+.duels-ages button{margin:.35rem .25rem 0 .1rem}
+#duels-selection{font-weight:bold}
+</style>
+<div id="duels-filters" class="duels-filters">
+ <fieldset class="duels-ages"><legend>Catégories d’âge</legend>
+  <?php foreach ($ages as $age): ?>
+  <label class="duels-pick"><input type="checkbox" name="duels-age" value="<?= $age ?>" checked><?= $age ?></label>
+  <?php endforeach; ?>
+  <div><button type="button" id="duels-ages-all">Tout sélectionner</button><button type="button" id="duels-ages-none">Tout décocher</button></div>
+ </fieldset>
+ <fieldset><legend>Armes</legend>
+  <label class="duels-pick"><input type="checkbox" name="duels-weapon" value="CO" checked>Poulies</label>
+  <label class="duels-pick"><input type="checkbox" name="duels-weapon" value="BB" checked>Barebow</label>
+  <label class="duels-pick"><input type="checkbox" name="duels-weapon" value="CL" checked>Classique</label>
+  <label class="duels-select" for="duels-weapon-mode">Regroupement des armes</label>
+  <select id="duels-weapon-mode">
+   <option value="recurve">Classique + barebow ensemble ; poulies à part</option>
+   <option value="split">Un tableau par arme</option>
+   <option value="merged">Toutes les armes cochées ensemble</option>
+  </select>
+ </fieldset>
+ <fieldset><legend>Hommes / Femmes</legend>
+  <label class="duels-pick"><input type="radio" name="duels-sex" value="mixed" checked>Mixte</label>
+  <label class="duels-pick"><input type="radio" name="duels-sex" value="h">Hommes</label>
+  <label class="duels-pick"><input type="radio" name="duels-sex" value="f">Femmes</label>
+  <label class="duels-pick"><input type="radio" name="duels-sex" value="separate">Hommes et femmes séparés</label>
+ </fieldset>
+</div>
+<p id="duels-selection" role="status" aria-live="polite"></p>
+<p id="duels-groups"></p>
+<p id="duels-groups-warning"></p>
 <p><label for="duels-url">Adresse de votre appli Duels</label><br>
    <input type="url" id="duels-url" size="52" placeholder="https://votre-site.chatgpt.site"
           aria-describedby="duels-url-hint" autocomplete="off" spellcheck="false"><br>
-   <small id="duels-url-hint">Saisissez l’adresse de votre appli privée. Elle reste dans ce navigateur.</small></p>
+   <small id="duels-url-hint">Saisissez l’adresse de votre appli Duels. Elle reste dans ce navigateur.</small></p>
 <p><button type="button" id="open-duels">Envoyer le classement vers Duels</button>
    <button type="button" id="save-duels">Télécharger le classement (.json)</button></p>
 <p id="duels-status" role="status">Le classement sera proposé à l’import dans votre appli Duels ; les tableaux existants ne sont pas remplacés automatiquement.</p>
 <script type="application/json" id="duels-payload"><?= $payload ?></script>
-<script src="duels-bridge.js" defer></script>
+<script src="duels-filters.js?v=2" defer></script>
+<script src="duels-bridge.js?v=2" defer></script>
 <?php endif; ?>
 <?php include('Common/Templates/tail.php'); ?>
