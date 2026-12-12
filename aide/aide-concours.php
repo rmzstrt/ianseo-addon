@@ -498,6 +498,7 @@ include('Common/Templates/head.php');
             
             <li class="task-item">
                 <span class="task-icon">🖨️</span>
+                <a href="<?php echo $basePath; ?>Modules/Custom/ianselp/duels.php" class="task-link">Préparer les duels (sans PDF)</a>
                 <a href="<?php echo $basePath; ?>Qualification/PrnIndividualAbs.php" class="task-link" >Impression des résultats</a>
                 <button onclick="resetTitles()" class="btn-small btn-success">Effacer l'en-tête</button>
 			</li>

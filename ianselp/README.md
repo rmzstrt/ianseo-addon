@@ -203,3 +203,16 @@ précédente / suivante · **Q** QR code en grand.
 MIT — voir [LICENSE](LICENSE). Réutilisation, modification et redistribution
 libres, y compris pour un autre club, à condition de conserver la notice de
 copyright.
+
+## Préparer les duels
+
+Depuis **Aide Concours → Préparer les duels (sans PDF)**, vérifier que les
+qualifications sont terminées et que tous les scores sont comparables. Ouvrir
+le transfert vers Duels et confirmer le chargement dans l’appli privée
+(une connexion à ChatGPT peut être nécessaire). Le transfert est de navigateur
+à navigateur : noms, armes et résultats, sans numéro de licence.
+
+Si l’ouverture ou la communication entre onglets est bloquée, télécharger le
+classement .json et l’importer dans **Qualifications → Importer un classement
+IANSEO**. Le PDF reste utilisable. Ne pas installer cette intégration sur un
+serveur de concours en cours sans l’essayer sur une copie.
